@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pagliacciometro</title>
+    <style>
+        body {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            background-color: #f0f0f0;
+            font-family: Arial, sans-serif;
+            touch-action: manipulation;
+        }
+        h1 {
+            font-size: 2.5em;
+            margin-bottom: 30px;
+            color: #333;
+        }
+        .gauge-container {
+            position: relative;
+            width: 320px;
+            height: 180px;
+        }
+        .gauge-bg {
+            width: 320px;
+            height: 160px;
+            background: linear-gradient(to right, lime, yellow, orange, red);
+            border-radius: 320px 320px 0 0;
+            overflow: hidden;
+        }
+        .needle {
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            width: 6px;
+            height: 150px;
+            background: #c00;
+            transform-origin: bottom center;
+            transform: translateX(-50%) rotate(0deg);
+            transition: transform 0.2s ease-out;
+            box-shadow: 0 0 10px rgba(0,0,0,0.5);
+        }
+        .clown {
+            position: absolute;
+            bottom: -70px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 100px;
+        }
+        #message {
+            margin-top: 40px;
+            font-size: 1.8em;
+            font-weight: bold;
+            color: #d00;
+            min-height: 60px;
+            text-align: center;
+        }
+        #instructions {
+            margin-top: 20px;
+            font-size: 1.1em;
+            color: #666;
+            text-align: center;
+            max-width: 80%;
+        }
+        button {
+            margin-top: 20px;
+            padding: 12px 24px;
+            font-size: 1.2em;
+            background: #007bff;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <h1>PAGLIACCIOMETRO</h1>
+    <div class="gauge-container">
+        <div class="gauge-bg"></div>
+        <div class="needle" id="needle"></div>
+        <div class="clown">🤡</div>
+    </div>
+    <div id="message"></div>
+    <div id="instructions">Inclina il telefono per misurare il livello di pagliacceria!</div>
+
+    <script>
+        const needle = document.getElementById('needle');
+        const message = document.getElementById('message');
+        const instructions = document.getElementById('instructions');
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        const phrases = [
+            "Attenzione pagliaccio esperto!",
+            "Livello pagliacceria critico!",
+            "Allarme clown in azione!",
+            "Pagliaccio professionista rilevato!",
+            "Modalità pagliaccio attivata!",
+            "Pericolo: clown a tutto gas!",
+            "Pagliacceria alle stelle!"
+        ];
+
+        let alarmTimeout = null;
+
+        function playDangerSound() {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(600, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(300, audioCtx.currentTime + 0.5);
+
+            gain.gain.setValueAtTime(0.4, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.5);
+
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.5);
+        }
+
+        function showRandomPhrase() {
+            const phrase = phrases[Math.floor(Math.random() * phrases.length)];
+            message.textContent = phrase;
+
+            playDangerSound();
+
+            clearTimeout(alarmTimeout);
+            alarmTimeout = setTimeout(() => {
+                message.textContent = '';
+            }, 4000);
+        }
+
+        function handleOrientation(event) {
+            // beta: inclinazione avanti/indietro (-180 to 180)
+            // gamma: inclinazione sinistra/destra (-90 to 90)
+            let gamma = event.gamma || 0; // sinistra-destra
+
+            // Limita l'angolo tra -80° e +80° per non far girare troppo l'asta
+            gamma = Math.max(-80, Math.min(80, gamma));
+
+            // Converti in rotazione dell'asta: -90° (sinistra, verde) a +90° (destra, rosso)
+            const rotation = gamma;
+
+            needle.style.transform = `translateX(-50%) rotate(${rotation}deg)`;
+
+            // Calcola livello pagliacceria (0 = basso, 1 = alto)
+            const level = (gamma + 90) / 180;
+
+            // Se livello alto (>70%) e casualmente, fai partire allarme
+            if (level > 0.7 && Math.random() < 0.03) { // circa ogni 2-3 secondi se tenuto alto
+                showRandomPhrase();
+            }
+        }
+
+        function startSensor() {
+            if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+                // iOS 13+
+                DeviceOrientationEvent.requestPermission()
+                    .then(state => {
+                        if (state === 'granted') {
+                            window.addEventListener('deviceorientation', handleOrientation);
+                            instructions.textContent = "Inclina il telefono a destra per aumentare la pagliacceria!";
+                        } else {
+                            instructions.textContent = "Permesso negato. Non posso accedere ai sensori.";
+                        }
+                    })
+                    .catch(err => {
+                        instructions.textContent = "Errore: " + err;
+                    });
+            } else {
+                // Android e altri
+                window.addEventListener('deviceorientation', handleOrientation);
+                instructions.textContent = "Inclina il telefono a destra per aumentare la pagliacceria!";
+            }
+        }
+
+        // Se su iOS, mostra bottone per richiedere permesso
+        if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+            const button = document.createElement('button');
+            button.textContent = "Attiva il Pagliacciometro";
+            button.onclick = startSensor;
+            document.body.appendChild(button);
+            instructions.textContent = "Tocca il bottone per attivare il sensore di movimento.";
+        } else {
+            startSensor();
+        }
+    </script>
+</body>
+</html>
